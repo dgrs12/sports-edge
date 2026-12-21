@@ -36,6 +36,24 @@ Web: abre `web/index.html` en el navegador, o publícalo con GitHub Pages (carpe
 2. **Calibración**: cuando dice 60%, ¿pasa ~60%? (`calibration_table`).
 3. **CLV**: ¿consigues mejor precio que la línea de cierre? Es la mejor señal de ventaja real.
 
+## Flujo completo (fútbol: resultado y goles)
+
+```bash
+python scripts/download_data.py      # baja 5 ligas x temporadas de football-data.co.uk a data/
+python -m sports_edge.pipeline       # ajusta el modelo y genera web/predictions.js con los partidos próximos
+python scripts/evaluate.py           # backtest walk-forward contra el mercado
+# abre web/index.html
+```
+
+## Resultados reales del backtest (5 ligas, ago-2022 en adelante, ~5,000 partidos)
+
+| | RPS 1X2 (menor = mejor) | Log loss |
+|---|---|---|
+| Poisson solo | 0.2018 | 0.9908 |
+| Mercado (cierre de Pinnacle, sin margen) | **0.1944** | **0.9664** |
+
+El mercado de cierre es muy eficiente: **el modelo base no lo supera**. Mezclar modelo y mercado mejora apenas una milésima (ruido). Esto es lo normal y define el siguiente paso: la ventaja no sale de un Poisson más, sino de información que el mercado aún no tiene o de estructuras que paga mal (por ejemplo parlays correlacionados, mercados secundarios, apostar antes de que se muevan las líneas).
+
 ## Datos
 
 - Fútbol: football-data.co.uk (resultados y momios), StatsBomb open data, FBref/Understat (xG)
@@ -45,6 +63,7 @@ Web: abre `web/index.html` en el navegador, o publícalo con GitHub Pages (carpe
 
 ## Hoja de ruta
 
+- [ ] Modelo que aprenda *dónde* el mercado se equivoca (xG, descanso, calendario, mercados de goles) y que reporte su propia incertidumbre
 - [ ] Ensamble Elo + Poisson + gradient boosting con calibración
 - [ ] Props de jugadores (minutos, uso, enfrentamiento)
 - [ ] Ingesta automática de datos y lesiones

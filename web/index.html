@@ -3,139 +3,148 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sports Edge — valor, Kelly y parlays con correlación</title>
+<title>Sports Edge — fútbol: quién gana y cuántos goles</title>
 <style>
-  :root { --bg:#0b1020; --card:#141b34; --line:#26305a; --txt:#e8ecff; --mut:#8c97c7; --ok:#3ddc97; --bad:#ff5d73; --acc:#6c8cff; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
-  header { padding:28px 20px 8px; max-width:980px; margin:auto; }
-  h1 { margin:0; font-size:28px; } h1 span { color:var(--acc); }
-  header p { color:var(--mut); margin:6px 0 0; }
-  main { max-width:980px; margin:auto; padding:12px 20px 60px; display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); }
-  @media (max-width:520px){ main{grid-template-columns:1fr;} }
-  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
-  h2 { margin:0 0 12px; font-size:18px; }
-  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 4px; }
-  input, select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:#0e1430; color:var(--txt); font-size:15px; }
-  .row { display:flex; gap:10px; } .row > * { flex:1; }
-  .out { margin-top:14px; padding:12px; border-radius:10px; background:#0e1430; border:1px solid var(--line); }
-  .big { font-size:26px; font-weight:700; } .ok{color:var(--ok);} .bad{color:var(--bad);} .mut{color:var(--mut);font-size:13px;}
-  button { cursor:pointer; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--acc); color:#fff; font-weight:600; }
-  button.ghost { background:transparent; color:var(--mut); }
-  .leg { display:grid; grid-template-columns:1fr 1fr auto; gap:8px; margin-bottom:8px; }
-  footer { max-width:980px; margin:auto; padding:0 20px 40px; color:var(--mut); font-size:13px; }
+  :root{--bg:#070b18;--card:#111833;--card2:#0d1329;--line:#232d57;--txt:#eaeeff;--mut:#8b96c8;--acc:#6c8cff;--h:#4f8cff;--d:#9aa5d1;--a:#ff7a59;--ok:#3ddc97;--bad:#ff5d73;--gold:#ffc857}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+    background:radial-gradient(1000px 500px at 15% -10%,#1b2a6b55,transparent),radial-gradient(900px 500px at 100% 0,#5b2a7a33,transparent),var(--bg);min-height:100vh}
+  .wrap{max-width:1040px;margin:auto;padding:0 18px}
+  header{padding:26px 0 10px;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+  h1{margin:0;font-size:28px;letter-spacing:-.5px}h1 b{background:linear-gradient(90deg,#6c8cff,#c08bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--mut);font-size:13px}
+  nav{display:flex;gap:6px;margin:10px 0 16px;border-bottom:1px solid var(--line)}
+  nav button{background:none;border:0;color:var(--mut);padding:10px 14px;font-size:15px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent}
+  nav button.on{color:var(--txt);border-color:var(--acc)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .chip{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card2);color:var(--mut);cursor:pointer;font-size:13px}
+  .chip.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(440px,1fr))}
+  @media(max-width:520px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;transition:.15s}
+  .card:hover{border-color:#4a5aa8;transform:translateY(-1px)}
+  .meta{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-bottom:8px}
+  .teams{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:17px;gap:8px}
+  .teams span:last-child{text-align:right}.vs{color:var(--mut);font-weight:400;font-size:12px}
+  .bar{display:flex;height:26px;border-radius:8px;overflow:hidden;margin-top:10px;font-size:12px;font-weight:700}
+  .bar div{display:flex;align-items:center;justify-content:center;color:#071026;min-width:0;white-space:nowrap}
+  .bar .h{background:var(--h)}.bar .d{background:var(--d)}.bar .a{background:var(--a)}
+  .bar.thin{height:8px;margin-top:4px;opacity:.55}
+  .lab{font-size:11px;color:var(--mut);margin-top:6px;display:flex;justify-content:space-between}
+  .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .stat{background:#0a1022;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+  .stat b{display:block;font-size:17px}.stat span{color:var(--mut);font-size:11px}
+  .detail{display:none;margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}.card.open .detail{display:block}
+  table.hm{border-collapse:separate;border-spacing:3px;margin:8px auto 0}
+  table.hm td{width:44px;height:30px;text-align:center;font-size:11px;border-radius:6px;color:#fff}
+  table.hm th{font-size:11px;color:var(--mut);font-weight:600}
+  .ev{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .pos{color:var(--ok)}.neg{color:var(--bad)}
+  .note{background:#0a1022;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:10px;padding:10px 12px;color:var(--mut);font-size:13px;margin-bottom:14px}
+  section.calc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  section.calc h2{margin:0 0 10px;font-size:17px}
+  label{display:block;font-size:12px;color:var(--mut);margin:10px 0 4px}
+  input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0a1022;color:var(--txt);font-size:15px}
+  .r2{display:flex;gap:10px}.r2>*{flex:1}
+  .out{margin-top:12px;padding:12px;border-radius:10px;background:#0a1022;border:1px solid var(--line)}
+  .big{font-size:24px;font-weight:700}.mut{color:var(--mut);font-size:13px}
+  .leg{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-bottom:8px}
+  button.btn{cursor:pointer;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--acc);color:#fff;font-weight:600}
+  button.ghost{background:transparent;color:var(--mut);border:1px solid var(--line);border-radius:8px;cursor:pointer}
+  footer{color:var(--mut);font-size:12px;padding:10px 0 40px}
+  .hidden{display:none}
 </style>
 </head>
 <body>
-<header>
-  <h1>Sports <span>Edge</span></h1>
-  <p>Compara tu probabilidad contra el momio, calcula cuánto apostar y evalúa parlays considerando la correlación.</p>
-</header>
-<main>
-  <section>
-    <h2>1 · Valor de una apuesta (EV + Kelly)</h2>
-    <div class="row">
-      <div><label>Tu probabilidad (%)</label><input id="ev_p" type="number" value="55" step="0.1"></div>
-      <div><label>Momio</label><input id="ev_o" type="number" value="1.95" step="0.01"></div>
-    </div>
-    <div class="row">
-      <div><label>Formato</label><select id="ev_f"><option value="dec">Decimal</option><option value="am">Americano</option></select></div>
-      <div><label>Fracción de Kelly</label><select id="ev_k"><option value="0.25">1/4 (conservador)</option><option value="0.5">1/2</option><option value="1">Completo</option></select></div>
-    </div>
-    <div class="out" id="ev_out"></div>
-  </section>
+<div class="wrap">
+  <header>
+    <div><h1>Sports <b>Edge</b></h1><div class="sub">Fútbol · quién gana y cuántos goles · modelo vs. mercado</div></div>
+    <div class="sub" id="fresh"></div>
+  </header>
+  <nav><button class="on" data-tab="games">Partidos</button><button data-tab="calc">Calculadoras</button></nav>
 
-  <section>
-    <h2>2 · Quitar el margen (devig)</h2>
-    <label>Momios decimales del mercado, separados por coma</label>
-    <input id="dv_o" value="1.90, 1.90">
-    <div class="out" id="dv_out"></div>
-  </section>
+  <div id="games">
+    <div class="note"><b>Cómo leerlo:</b> la barra gruesa es la probabilidad del modelo; la delgada de abajo es la del mercado sin margen. En las pruebas históricas el modelo por sí solo <b>no supera</b> a la línea de cierre del mercado, así que una diferencia grande puede ser una oportunidad… o un error del modelo. Úsalo como segunda opinión, no como garantía.</div>
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="list"></div>
+  </div>
 
-  <section style="grid-column:1/-1">
-    <h2>3 · Parlay con correlación</h2>
-    <div id="legs"></div>
-    <div class="row">
-      <button id="add">+ Agregar pata</button>
-      <div><input id="rho" type="number" value="0.3" step="0.05" min="-0.9" max="0.95" title="correlación"></div>
-    </div>
-    <p class="mut">Correlación entre patas (ρ): 0 = independientes. Ej. jugador anota + su equipo gana suele ser positiva (0.2–0.6). Probabilidad y momio por pata (decimal).</p>
-    <div class="out" id="pl_out"></div>
-  </section>
-</main>
-<footer>
-  Herramienta de análisis, no garantiza ganancias. Las apuestas implican riesgo de pérdida; apuesta solo lo que puedas perder y solo si es legal donde vives.
-</footer>
+  <div id="calc" class="hidden">
+    <section class="calc"><h2>Valor de una apuesta (EV + Kelly)</h2>
+      <div class="r2"><div><label>Tu probabilidad (%)</label><input id="ev_p" type="number" value="55" step="0.1"></div>
+      <div><label>Momio</label><input id="ev_o" type="number" value="1.95" step="0.01"></div></div>
+      <div class="r2"><div><label>Formato</label><select id="ev_f"><option value="dec">Decimal</option><option value="am">Americano</option></select></div>
+      <div><label>Kelly</label><select id="ev_k"><option value="0.25">1/4 (conservador)</option><option value="0.5">1/2</option><option value="1">Completo</option></select></div></div>
+      <div class="out" id="ev_out"></div></section>
+    <section class="calc"><h2>Quitar el margen (devig)</h2><label>Momios decimales del mercado, separados por coma</label>
+      <input id="dv_o" value="1.90, 1.90"><div class="out" id="dv_out"></div></section>
+    <section class="calc"><h2>Parlay con correlación</h2><div id="legs"></div>
+      <div class="r2"><button class="btn" id="add">+ Agregar pata</button><div><input id="rho" type="number" value="0.3" step="0.05" min="-0.9" max="0.95"></div></div>
+      <p class="mut">ρ = correlación entre patas (0 = independientes). Probabilidad (%) y momio decimal por pata.</p><div class="out" id="pl_out"></div></section>
+  </div>
+  <footer>Herramienta de análisis; no garantiza ganancias. Apuesta solo lo que puedas perder y solo si es legal donde vives. Datos: football-data.co.uk.</footer>
+</div>
+<script src="predictions.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const pct = x => (x*100).toFixed(2) + "%";
-const sign = x => (x>=0?"+":"") + pct(x);
-const toDec = (o, f) => f === "am" ? (o>0 ? 1+o/100 : 1+100/Math.abs(o)) : o;
+const $=id=>document.getElementById(id), pct=(x,d=1)=>(x*100).toFixed(d)+"%", sign=x=>(x>=0?"+":"")+(x*100).toFixed(2)+"%";
+const P=window.PREDICTIONS||{fixtures:[],leagues:{}};
+$("fresh").textContent=P.data_until?`Datos hasta ${P.data_until} · ${P.matches_used} partidos`:"";
+let league="ALL";
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));$("games").classList.toggle("hidden",b.dataset.tab!=="games");$("calc").classList.toggle("hidden",b.dataset.tab!=="calc");});
 
-function renderEV(){
-  const p = +$("ev_p").value/100, d = toDec(+$("ev_o").value, $("ev_f").value), k = +$("ev_k").value;
-  if(!(d>1) || p<=0 || p>=1){ $("ev_out").innerHTML = '<span class="mut">Datos inválidos</span>'; return; }
-  const ev = p*d - 1, b = d-1, f = Math.max(0, (b*p-(1-p))/b)*k, imp = 1/d;
-  $("ev_out").innerHTML = `<div class="big ${ev>=0?'ok':'bad'}">EV ${sign(ev)}</div>
-    <div>Prob. implícita del momio: ${pct(imp)} · tu ventaja: ${sign(p-imp)}</div>
-    <div>${f>0 ? `Apuesta sugerida: <b>${pct(f)}</b> del bankroll` : '<b>Sin valor</b>: no apostar'}</div>`;
+function bar(p,thin){const t=p.home+p.draw+p.away;const seg=(k,c)=>`<div class="${c}" style="width:${p[k]/t*100}%">${thin?"":pct(p[k],0)}</div>`;return `<div class="bar ${thin?"thin":""}">${seg("home","h")}${seg("draw","d")}${seg("away","a")}</div>`;}
+function heat(m){const mx=Math.max(...m.flat());let h='<table class="hm"><tr><th></th>'+m[0].map((_,j)=>`<th>${j}</th>`).join("")+'</tr>';
+  m.forEach((r,i)=>{h+=`<tr><th>${i}</th>`+r.map(v=>`<td style="background:rgba(108,140,255,${(0.08+0.92*v/mx).toFixed(2)})">${(v*100).toFixed(1)}</td>`).join("")+"</tr>"});return h+'</table><div class="lab" style="justify-content:center">filas = goles del local · columnas = goles del visitante</div>';}
+function card(f){
+  const m=f.model,mk=f.market,diff=mk?Math.max(Math.abs(m.home-mk.home),Math.abs(m.draw-mk.draw),Math.abs(m.away-mk.away)):null;
+  const evs=[["home","MaxH","Local"],["draw","MaxD","Empate"],["away","MaxA","Visita"]].map(([k,o,n])=>{const od=f.odds[o];if(!od)return"";const ev=m[k]*od-1;return `<div class="stat"><b class="${ev>=0?"pos":"neg"}">${sign(ev)}</b><span>${n} @${od} (mejor momio)</span></div>`}).join("");
+  return `<div class="card" onclick="this.classList.toggle('open')">
+    <div class="meta"><span>${f.league_name}</span><span>${f.date}</span></div>
+    <div class="teams"><span>${f.home}</span><span class="vs">vs</span><span>${f.away}</span></div>
+    ${bar(m)}${mk?bar(mk,true):""}
+    <div class="lab"><span>Local · Empate · Visita</span><span>${mk?"arriba: modelo · abajo: mercado":"sin momios"}</span></div>
+    <div class="row3">
+      <div class="stat"><b>${f.expected_goals[0]} – ${f.expected_goals[1]}</b><span>goles esperados</span></div>
+      <div class="stat"><b>${pct(m.over,0)}</b><span>Más de 2.5 goles${f.market_over?` (mercado ${pct(f.market_over,0)})`:""}</span></div>
+      <div class="stat"><b>${f.top_scores[0].score}</b><span>marcador más probable (${pct(f.top_scores[0].p)})</span></div></div>
+    <div class="detail">
+      <div class="mut">Marcadores más probables: ${f.top_scores.map(s=>`<b>${s.score}</b> (${pct(s.p)})`).join(" · ")} · Ambos anotan: <b>${pct(m.btts,0)}</b>${diff!==null?` · Mayor diferencia con el mercado: <b>${(diff*100).toFixed(1)} pts</b>`:""}</div>
+      ${heat(f.matrix)}
+      ${evs?`<div class="mut" style="margin-top:10px">EV según el modelo con el mejor momio del mercado (si el modelo se equivoca, este número también):</div><div class="ev">${evs}</div>`:""}
+    </div></div>`;
 }
+function render(){
+  const lgs=P.leagues||{};$("chips").innerHTML=[["ALL","Todas"],...Object.entries(lgs)].map(([k,n])=>`<span class="chip ${k===league?"on":""}" data-k="${k}">${n}</span>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{league=c.dataset.k;render();});
+  const list=P.fixtures.filter(f=>league==="ALL"||f.league===league);
+  $("list").innerHTML=list.length?list.map(card).join(""):'<div class="mut">No hay partidos próximos para esta liga.</div>';
+}
+render();
 
-function devig(odds){
-  const p = odds.map(o=>1/o); let lo=1e-6, hi=50;
-  for(let i=0;i<200;i++){ const m=(lo+hi)/2; if(p.reduce((s,x)=>s+x**m,0)>1) lo=m; else hi=m; }
-  const q = p.map(x=>x**((lo+hi)/2)), s = q.reduce((a,b)=>a+b,0);
-  return q.map(x=>x/s);
-}
-function renderDV(){
-  const odds = $("dv_o").value.split(",").map(s=>parseFloat(s)).filter(x=>x>1);
-  if(odds.length<2){ $("dv_out").innerHTML='<span class="mut">Escribe al menos 2 momios</span>'; return; }
-  const margin = odds.reduce((s,o)=>s+1/o,0)-1, q = devig(odds);
-  $("dv_out").innerHTML = `<div>Margen de la casa: <b>${pct(margin)}</b></div>` +
-    odds.map((o,i)=>`<div>${o.toFixed(2)} → prob. justa <b>${pct(q[i])}</b> (momio justo ${(1/q[i]).toFixed(2)})</div>`).join("");
-}
-
-// Parlay: cópula gaussiana por Monte Carlo (Cholesky, correlación equicorrelada)
-function normInv(p){ // Acklam
-  const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
-        b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],
-        c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
-        d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416];
-  const pl=0.02425, ph=1-pl; let q,r;
-  if(p<pl){ q=Math.sqrt(-2*Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
-  if(p>ph){ q=Math.sqrt(-2*Math.log(1-p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
-  q=p-0.5; r=q*q; return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
-}
-function randn(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
-function parlayProb(ps, rho, N=200000){
-  if(Math.abs(rho)<1e-9) return ps.reduce((a,b)=>a*b,1);
-  const th = ps.map(normInv), s = Math.sqrt(Math.abs(rho)), t = Math.sqrt(1-Math.abs(rho)), sg = rho<0?-1:1;
-  let hit=0;
-  for(let i=0;i<N;i++){
-    const c = randn(); let ok=true;
-    for(let j=0;j<ps.length;j++){ const z = (j%2&&sg<0?-1:1)*s*c + t*randn(); if(z>=th[j]){ ok=false; break; } }
-    if(ok) hit++;
-  }
-  return hit/N;
-}
-function addLeg(p=60, o=1.75){
-  const d=document.createElement("div"); d.className="leg";
-  d.innerHTML=`<input class="lp" type="number" value="${p}" step="0.1" placeholder="Prob %"><input class="lo" type="number" value="${o}" step="0.01" placeholder="Momio"><button class="ghost">✕</button>`;
-  d.querySelector("button").onclick=()=>{ d.remove(); renderPL(); };
-  d.querySelectorAll("input").forEach(i=>i.oninput=renderPL);
-  $("legs").appendChild(d);
-}
-function renderPL(){
-  const ps=[...document.querySelectorAll(".lp")].map(i=>+i.value/100), os=[...document.querySelectorAll(".lo")].map(i=>+i.value);
-  if(ps.length<2 || ps.some(p=>!(p>0&&p<1)) || os.some(o=>!(o>1))){ $("pl_out").innerHTML='<span class="mut">Agrega al menos 2 patas válidas</span>'; return; }
-  const rho=+$("rho").value, pay=os.reduce((a,b)=>a*b,1), pi=ps.reduce((a,b)=>a*b,1), pc=parlayProb(ps,rho);
-  $("pl_out").innerHTML=`<div>Pago total: <b>x${pay.toFixed(2)}</b></div>
-    <div>Prob. si fueran independientes: ${pct(pi)} → EV ${sign(pi*pay-1)}</div>
-    <div class="big ${pc*pay-1>=0?'ok':'bad'}">Con ρ=${rho}: prob. ${pct(pc)} · EV ${sign(pc*pay-1)}</div>`;
-}
-["ev_p","ev_o","ev_f","ev_k"].forEach(i=>$(i).oninput=renderEV);
-$("dv_o").oninput=renderDV; $("rho").oninput=renderPL; $("add").onclick=()=>{ addLeg(55,1.9); renderPL(); };
-addLeg(60,1.75); addLeg(55,1.9); renderEV(); renderDV(); renderPL();
+// --- Calculadoras ---
+const toDec=(o,f)=>f==="am"?(o>0?1+o/100:1+100/Math.abs(o)):o;
+function renderEV(){const p=+$("ev_p").value/100,d=toDec(+$("ev_o").value,$("ev_f").value),k=+$("ev_k").value;
+  if(!(d>1)||p<=0||p>=1){$("ev_out").innerHTML='<span class="mut">Datos inválidos</span>';return;}
+  const ev=p*d-1,b=d-1,f=Math.max(0,(b*p-(1-p))/b)*k,imp=1/d;
+  $("ev_out").innerHTML=`<div class="big ${ev>=0?"pos":"neg"}">EV ${sign(ev)}</div><div>Prob. implícita: ${pct(imp,2)} · tu ventaja: ${sign(p-imp)}</div><div>${f>0?`Apuesta sugerida: <b>${pct(f,2)}</b> del bankroll`:"<b>Sin valor</b>: no apostar"}</div>`;}
+function devig(o){const p=o.map(x=>1/x);let lo=1e-6,hi=50;for(let i=0;i<200;i++){const m=(lo+hi)/2;if(p.reduce((s,x)=>s+x**m,0)>1)lo=m;else hi=m;}const q=p.map(x=>x**((lo+hi)/2)),s=q.reduce((a,b)=>a+b,0);return q.map(x=>x/s);}
+function renderDV(){const o=$("dv_o").value.split(",").map(parseFloat).filter(x=>x>1);if(o.length<2){$("dv_out").innerHTML='<span class="mut">Escribe al menos 2 momios</span>';return;}
+  const mg=o.reduce((s,x)=>s+1/x,0)-1,q=devig(o);$("dv_out").innerHTML=`<div>Margen de la casa: <b>${pct(mg,2)}</b></div>`+o.map((x,i)=>`<div>${x.toFixed(2)} → prob. justa <b>${pct(q[i],2)}</b> (momio justo ${(1/q[i]).toFixed(2)})</div>`).join("");}
+function normInv(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416];const pl=0.02425,ph=1-pl;let q,r;
+  if(p<pl){q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  if(p>ph){q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  q=p-.5;r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
+function randn(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function parlayProb(ps,rho,N=200000){if(Math.abs(rho)<1e-9)return ps.reduce((a,b)=>a*b,1);const th=ps.map(normInv),s=Math.sqrt(Math.abs(rho)),t=Math.sqrt(1-Math.abs(rho)),sg=rho<0?-1:1;let hit=0;
+  for(let i=0;i<N;i++){const c=randn();let ok=true;for(let j=0;j<ps.length;j++){const z=(j%2&&sg<0?-1:1)*s*c+t*randn();if(z>=th[j]){ok=false;break;}}if(ok)hit++;}return hit/N;}
+function addLeg(p,o){const d=document.createElement("div");d.className="leg";d.innerHTML=`<input class="lp" type="number" value="${p}" step="0.1"><input class="lo" type="number" value="${o}" step="0.01"><button class="ghost">✕</button>`;
+  d.querySelector("button").onclick=()=>{d.remove();renderPL();};d.querySelectorAll("input").forEach(i=>i.oninput=renderPL);$("legs").appendChild(d);}
+function renderPL(){const ps=[...document.querySelectorAll(".lp")].map(i=>+i.value/100),os=[...document.querySelectorAll(".lo")].map(i=>+i.value);
+  if(ps.length<2||ps.some(p=>!(p>0&&p<1))||os.some(o=>!(o>1))){$("pl_out").innerHTML='<span class="mut">Agrega al menos 2 patas válidas</span>';return;}
+  const rho=+$("rho").value,pay=os.reduce((a,b)=>a*b,1),pi=ps.reduce((a,b)=>a*b,1),pc=parlayProb(ps,rho);
+  $("pl_out").innerHTML=`<div>Pago total: <b>x${pay.toFixed(2)}</b></div><div>Independientes: ${pct(pi,2)} → EV ${sign(pi*pay-1)}</div><div class="big ${pc*pay-1>=0?"pos":"neg"}">Con ρ=${rho}: ${pct(pc,2)} · EV ${sign(pc*pay-1)}</div>`;}
+["ev_p","ev_o","ev_f","ev_k"].forEach(i=>$(i).oninput=renderEV);$("dv_o").oninput=renderDV;$("rho").oninput=renderPL;$("add").onclick=()=>{addLeg(55,1.9);renderPL();};
+addLeg(60,1.75);addLeg(55,1.9);renderEV();renderDV();renderPL();
 </script>
 </body>
 </html>
