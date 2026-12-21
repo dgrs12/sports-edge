@@ -1,0 +1,18 @@
+[project]
+name = "sports-edge"
+version = "0.1.0"
+description = "Modelos probabilísticos, valor esperado y parlays correlacionados para apuestas deportivas"
+requires-python = ">=3.10"
+dependencies = ["numpy", "pandas", "scipy"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+sports-edge = "sports_edge.cli:main"
+
+[tool.setuptools]
+packages = ["sports_edge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

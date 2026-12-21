@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sports Edge — valor, Kelly y parlays con correlación</title>
+<style>
+  :root { --bg:#0b1020; --card:#141b34; --line:#26305a; --txt:#e8ecff; --mut:#8c97c7; --ok:#3ddc97; --bad:#ff5d73; --acc:#6c8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--txt); }
+  header { padding:28px 20px 8px; max-width:980px; margin:auto; }
+  h1 { margin:0; font-size:28px; } h1 span { color:var(--acc); }
+  header p { color:var(--mut); margin:6px 0 0; }
+  main { max-width:980px; margin:auto; padding:12px 20px 60px; display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); }
+  @media (max-width:520px){ main{grid-template-columns:1fr;} }
+  section { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; }
+  h2 { margin:0 0 12px; font-size:18px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:10px 0 4px; }
+  input, select { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:#0e1430; color:var(--txt); font-size:15px; }
+  .row { display:flex; gap:10px; } .row > * { flex:1; }
+  .out { margin-top:14px; padding:12px; border-radius:10px; background:#0e1430; border:1px solid var(--line); }
+  .big { font-size:26px; font-weight:700; } .ok{color:var(--ok);} .bad{color:var(--bad);} .mut{color:var(--mut);font-size:13px;}
+  button { cursor:pointer; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--acc); color:#fff; font-weight:600; }
+  button.ghost { background:transparent; color:var(--mut); }
+  .leg { display:grid; grid-template-columns:1fr 1fr auto; gap:8px; margin-bottom:8px; }
+  footer { max-width:980px; margin:auto; padding:0 20px 40px; color:var(--mut); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sports <span>Edge</span></h1>
+  <p>Compara tu probabilidad contra el momio, calcula cuánto apostar y evalúa parlays considerando la correlación.</p>
+</header>
+<main>
+  <section>
+    <h2>1 · Valor de una apuesta (EV + Kelly)</h2>
+    <div class="row">
+      <div><label>Tu probabilidad (%)</label><input id="ev_p" type="number" value="55" step="0.1"></div>
+      <div><label>Momio</label><input id="ev_o" type="number" value="1.95" step="0.01"></div>
+    </div>
+    <div class="row">
+      <div><label>Formato</label><select id="ev_f"><option value="dec">Decimal</option><option value="am">Americano</option></select></div>
+      <div><label>Fracción de Kelly</label><select id="ev_k"><option value="0.25">1/4 (conservador)</option><option value="0.5">1/2</option><option value="1">Completo</option></select></div>
+    </div>
+    <div class="out" id="ev_out"></div>
+  </section>
+
+  <section>
+    <h2>2 · Quitar el margen (devig)</h2>
+    <label>Momios decimales del mercado, separados por coma</label>
+    <input id="dv_o" value="1.90, 1.90">
+    <div class="out" id="dv_out"></div>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h2>3 · Parlay con correlación</h2>
+    <div id="legs"></div>
+    <div class="row">
+      <button id="add">+ Agregar pata</button>
+      <div><input id="rho" type="number" value="0.3" step="0.05" min="-0.9" max="0.95" title="correlación"></div>
+    </div>
+    <p class="mut">Correlación entre patas (ρ): 0 = independientes. Ej. jugador anota + su equipo gana suele ser positiva (0.2–0.6). Probabilidad y momio por pata (decimal).</p>
+    <div class="out" id="pl_out"></div>
+  </section>
+</main>
+<footer>
+  Herramienta de análisis, no garantiza ganancias. Las apuestas implican riesgo de pérdida; apuesta solo lo que puedas perder y solo si es legal donde vives.
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const pct = x => (x*100).toFixed(2) + "%";
+const sign = x => (x>=0?"+":"") + pct(x);
+const toDec = (o, f) => f === "am" ? (o>0 ? 1+o/100 : 1+100/Math.abs(o)) : o;
+
+function renderEV(){
+  const p = +$("ev_p").value/100, d = toDec(+$("ev_o").value, $("ev_f").value), k = +$("ev_k").value;
+  if(!(d>1) || p<=0 || p>=1){ $("ev_out").innerHTML = '<span class="mut">Datos inválidos</span>'; return; }
+  const ev = p*d - 1, b = d-1, f = Math.max(0, (b*p-(1-p))/b)*k, imp = 1/d;
+  $("ev_out").innerHTML = `<div class="big ${ev>=0?'ok':'bad'}">EV ${sign(ev)}</div>
+    <div>Prob. implícita del momio: ${pct(imp)} · tu ventaja: ${sign(p-imp)}</div>
+    <div>${f>0 ? `Apuesta sugerida: <b>${pct(f)}</b> del bankroll` : '<b>Sin valor</b>: no apostar'}</div>`;
+}
+
+function devig(odds){
+  const p = odds.map(o=>1/o); let lo=1e-6, hi=50;
+  for(let i=0;i<200;i++){ const m=(lo+hi)/2; if(p.reduce((s,x)=>s+x**m,0)>1) lo=m; else hi=m; }
+  const q = p.map(x=>x**((lo+hi)/2)), s = q.reduce((a,b)=>a+b,0);
+  return q.map(x=>x/s);
+}
+function renderDV(){
+  const odds = $("dv_o").value.split(",").map(s=>parseFloat(s)).filter(x=>x>1);
+  if(odds.length<2){ $("dv_out").innerHTML='<span class="mut">Escribe al menos 2 momios</span>'; return; }
+  const margin = odds.reduce((s,o)=>s+1/o,0)-1, q = devig(odds);
+  $("dv_out").innerHTML = `<div>Margen de la casa: <b>${pct(margin)}</b></div>` +
+    odds.map((o,i)=>`<div>${o.toFixed(2)} → prob. justa <b>${pct(q[i])}</b> (momio justo ${(1/q[i]).toFixed(2)})</div>`).join("");
+}
+
+// Parlay: cópula gaussiana por Monte Carlo (Cholesky, correlación equicorrelada)
+function normInv(p){ // Acklam
+  const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],
+        b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572],
+        c=[-0.007784894002430293,-0.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],
+        d=[0.007784695709041462,0.3224671290700398,2.445134137142996,3.754408661907416];
+  const pl=0.02425, ph=1-pl; let q,r;
+  if(p<pl){ q=Math.sqrt(-2*Math.log(p)); return (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  if(p>ph){ q=Math.sqrt(-2*Math.log(1-p)); return -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1); }
+  q=p-0.5; r=q*q; return (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+}
+function randn(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
+function parlayProb(ps, rho, N=200000){
+  if(Math.abs(rho)<1e-9) return ps.reduce((a,b)=>a*b,1);
+  const th = ps.map(normInv), s = Math.sqrt(Math.abs(rho)), t = Math.sqrt(1-Math.abs(rho)), sg = rho<0?-1:1;
+  let hit=0;
+  for(let i=0;i<N;i++){
+    const c = randn(); let ok=true;
+    for(let j=0;j<ps.length;j++){ const z = (j%2&&sg<0?-1:1)*s*c + t*randn(); if(z>=th[j]){ ok=false; break; } }
+    if(ok) hit++;
+  }
+  return hit/N;
+}
+function addLeg(p=60, o=1.75){
+  const d=document.createElement("div"); d.className="leg";
+  d.innerHTML=`<input class="lp" type="number" value="${p}" step="0.1" placeholder="Prob %"><input class="lo" type="number" value="${o}" step="0.01" placeholder="Momio"><button class="ghost">✕</button>`;
+  d.querySelector("button").onclick=()=>{ d.remove(); renderPL(); };
+  d.querySelectorAll("input").forEach(i=>i.oninput=renderPL);
+  $("legs").appendChild(d);
+}
+function renderPL(){
+  const ps=[...document.querySelectorAll(".lp")].map(i=>+i.value/100), os=[...document.querySelectorAll(".lo")].map(i=>+i.value);
+  if(ps.length<2 || ps.some(p=>!(p>0&&p<1)) || os.some(o=>!(o>1))){ $("pl_out").innerHTML='<span class="mut">Agrega al menos 2 patas válidas</span>'; return; }
+  const rho=+$("rho").value, pay=os.reduce((a,b)=>a*b,1), pi=ps.reduce((a,b)=>a*b,1), pc=parlayProb(ps,rho);
+  $("pl_out").innerHTML=`<div>Pago total: <b>x${pay.toFixed(2)}</b></div>
+    <div>Prob. si fueran independientes: ${pct(pi)} → EV ${sign(pi*pay-1)}</div>
+    <div class="big ${pc*pay-1>=0?'ok':'bad'}">Con ρ=${rho}: prob. ${pct(pc)} · EV ${sign(pc*pay-1)}</div>`;
+}
+["ev_p","ev_o","ev_f","ev_k"].forEach(i=>$(i).oninput=renderEV);
+$("dv_o").oninput=renderDV; $("rho").oninput=renderPL; $("add").onclick=()=>{ addLeg(55,1.9); renderPL(); };
+addLeg(60,1.75); addLeg(55,1.9); renderEV(); renderDV(); renderPL();
+</script>
+</body>
+</html>
