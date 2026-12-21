@@ -61,14 +61,15 @@
 <body>
 <div class="wrap">
   <header>
-    <div><h1>Sports <b>Edge</b></h1><div class="sub">Fútbol · quién gana y cuántos goles · modelo vs. mercado</div></div>
+    <div><h1>Sports <b>Edge</b></h1><div class="sub">Premier League · quién gana y cuántos goles · modelo vs. mercado</div></div>
     <div class="sub" id="fresh"></div>
   </header>
   <nav><button class="on" data-tab="games">Partidos</button><button data-tab="calc">Calculadoras</button></nav>
 
   <div id="games">
-    <div class="note"><b>Cómo leerlo:</b> la barra gruesa es la probabilidad del modelo; la delgada de abajo es la del mercado sin margen. En las pruebas históricas el modelo por sí solo <b>no supera</b> a la línea de cierre del mercado, así que una diferencia grande puede ser una oportunidad… o un error del modelo. El <b>±</b> es cuánto duda el modelo (desacuerdo entre 20 versiones). Las <b>señales</b> solo aparecen cuando, restando esa duda, aún hay valor; en el backtest eso redujo pérdidas pero <b>no está probado que gane dinero</b>.</div>
+    <div class="note"><b>Cómo leerlo:</b> la barra gruesa es la probabilidad del modelo; la delgada de abajo es la del mercado sin margen. El modelo aprende de goles y xG de la Premier. En las pruebas históricas <b>no supera</b> a la línea de cierre del mercado, así que una diferencia grande puede ser una oportunidad… o un error del modelo. Los momios solo aparecen si conectas The Odds API (o para los próximos días vía football-data). El <b>±</b> es cuánto duda el modelo (desacuerdo entre 20 versiones). Las <b>señales</b> solo aparecen cuando, restando esa duda, aún hay valor; en el backtest eso redujo pérdidas pero <b>no está probado que gane dinero</b>.</div>
     <div class="chips" id="chips"></div>
+    <input id="q" placeholder="Buscar equipo (ej. Arsenal)" style="max-width:260px;margin-bottom:14px">
     <div class="grid" id="list"></div>
   </div>
 
@@ -91,8 +92,8 @@
 <script>
 const $=id=>document.getElementById(id), pct=(x,d=1)=>(x*100).toFixed(d)+"%", sign=x=>(x>=0?"+":"")+(x*100).toFixed(2)+"%";
 const P=window.PREDICTIONS||{fixtures:[],leagues:{}};
-$("fresh").textContent=P.data_until?`Datos hasta ${P.data_until} · ${P.matches_used} partidos`:"";
-let league="ALL";
+$("fresh").innerHTML=P.data_until?`Históricos hasta ${P.data_until} · ${P.matches_used} partidos<br>Fuentes: ${(P.sources||[]).join(" · ")}`:"";
+let range="week",q="";
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));$("games").classList.toggle("hidden",b.dataset.tab!=="games");$("calc").classList.toggle("hidden",b.dataset.tab!=="calc");});
 
 function bar(p,thin){const t=p.home+p.draw+p.away;const seg=(k,c)=>`<div class="${c}" style="width:${p[k]/t*100}%">${thin?"":pct(p[k],0)}</div>`;return `<div class="bar ${thin?"thin":""}">${seg("home","h")}${seg("draw","d")}${seg("away","a")}</div>`;}
@@ -100,9 +101,9 @@ function heat(m){const mx=Math.max(...m.flat());let h='<table class="hm"><tr><th
   m.forEach((r,i)=>{h+=`<tr><th>${i}</th>`+r.map(v=>`<td style="background:rgba(108,140,255,${(0.08+0.92*v/mx).toFixed(2)})">${(v*100).toFixed(1)}</td>`).join("")+"</tr>"});return h+'</table><div class="lab" style="justify-content:center">filas = goles del local · columnas = goles del visitante</div>';}
 function card(f){
   const m=f.model,mk=f.market,diff=mk?Math.max(Math.abs(m.home-mk.home),Math.abs(m.draw-mk.draw),Math.abs(m.away-mk.away)):null;
-  const evs=[["home","MaxH","Local"],["draw","MaxD","Empate"],["away","MaxA","Visita"]].map(([k,o,n])=>{const od=f.odds[o];if(!od)return"";const ev=m[k]*od-1;return `<div class="stat"><b class="${ev>=0?"pos":"neg"}">${sign(ev)}</b><span>${n} @${od} (mejor momio)</span></div>`}).join("");
+  const evs=[["home","H","Local"],["draw","D","Empate"],["away","A","Visita"]].map(([k,o,n])=>{const od=(f.odds.max||{})[o];if(!od)return"";const ev=m[k]*od-1;return `<div class="stat"><b class="${ev>=0?"pos":"neg"}">${sign(ev)}</b><span>${n} @${od} (mejor momio)</span></div>`}).join("");
   return `<div class="card" onclick="this.classList.toggle('open')">
-    <div class="meta"><span>${f.league_name}</span><span>${f.date}</span></div>
+    <div class="meta"><span>${f.round?`Jornada ${f.round}`:"Premier League"}</span><span>${f.date} UTC</span></div>
     <div class="teams"><span>${f.home}</span><span class="vs">vs</span><span>${f.away}</span></div>
     ${bar(m)}${mk?bar(mk,true):""}
     <div class="lab"><span>Local ${pct(m.home,0)} <i class="pm">±${(m.home_sd*100).toFixed(0)}</i> · Empate ${pct(m.draw,0)} · Visita ${pct(m.away,0)} <i class="pm">±${(m.away_sd*100).toFixed(0)}</i></span><span>${mk?"arriba: modelo · abajo: mercado":"sin momios"}</span></div>
@@ -114,16 +115,19 @@ function card(f){
       <div class="stat"><b>${f.top_scores[0].score}</b><span>marcador más probable (${pct(f.top_scores[0].p)})</span></div></div>
     <div class="detail">
       <div class="mut">Marcadores más probables: ${f.top_scores.map(s=>`<b>${s.score}</b> (${pct(s.p)})`).join(" · ")} · Ambos anotan: <b>${pct(m.btts,0)}</b>${diff!==null?` · Mayor diferencia con el mercado: <b>${(diff*100).toFixed(1)} pts</b>`:""}</div>
+      ${Object.entries(f.absences||{}).map(([s,a])=>`<div class="mut" style="margin-top:6px">🩹 <b>${s==="home"?f.home:f.away}</b>: ${a.players.slice(0,4).map(p=>`${p.name} (${p.chance}% de jugar${p.news?" · "+p.news:""})`).join("; ")}</div>`).join("")}
       ${heat(f.matrix)}
       ${evs?`<div class="mut" style="margin-top:10px">EV según el modelo con el mejor momio del mercado (si el modelo se equivoca, este número también):</div><div class="ev">${evs}</div>`:""}
     </div></div>`;
 }
 function render(){
-  const lgs=P.leagues||{};$("chips").innerHTML=[["ALL","Todas"],...Object.entries(lgs)].map(([k,n])=>`<span class="chip ${k===league?"on":""}" data-k="${k}">${n}</span>`).join("");
-  $("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{league=c.dataset.k;render();});
-  const list=P.fixtures.filter(f=>league==="ALL"||f.league===league);
-  $("list").innerHTML=list.length?list.map(card).join(""):'<div class="mut">No hay partidos próximos para esta liga.</div>';
+  $("chips").innerHTML=[["week","Próximos 7 días"],["all","Toda la temporada"]].map(([k,n])=>`<span class="chip ${k===range?"on":""}" data-k="${k}">${n}</span>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(c=>c.onclick=()=>{range=c.dataset.k;render();});
+  const t0=new Date(P.generated||Date.now()).getTime(), lim=t0+7*864e5;
+  const list=P.fixtures.filter(f=>(range==="all"||new Date(f.date.replace(" ","T")+":00Z").getTime()<=lim)&&(!q||(f.home+" "+f.away).toLowerCase().includes(q)));
+  $("list").innerHTML=list.length?list.map(card).join(""):'<div class="mut">No hay partidos con ese filtro.</div>';
 }
+$("q").oninput=e=>{q=e.target.value.trim().toLowerCase();render();};
 render();
 
 // --- Calculadoras ---

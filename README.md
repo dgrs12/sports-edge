@@ -36,16 +36,31 @@ Web: abre `web/index.html` en el navegador, o publícalo con GitHub Pages (carpe
 2. **Calibración**: cuando dice 60%, ¿pasa ~60%? (`calibration_table`).
 3. **CLV**: ¿consigues mejor precio que la línea de cierre? Es la mejor señal de ventaja real.
 
-## Flujo completo (fútbol: resultado y goles)
+## Flujo completo (Premier League)
 
 ```bash
-python scripts/download_data.py      # baja 5 ligas x temporadas de football-data.co.uk a data/
-python -m sports_edge.pipeline       # ajusta el modelo y genera web/predictions.js con los partidos próximos
-python scripts/evaluate.py           # backtest walk-forward contra el mercado
+pip install -e ".[dev]"
+python scripts/download_data.py      # históricos de la Premier (football-data.co.uk) + próximos días
+python scripts/download_xg.py        # xG por equipo y partido (repo vaastav/Fantasy-Premier-League)
+export ODDS_API_KEY=tu_llave         # opcional: momios en vivo (the-odds-api.com, plan gratis)
+python -m sports_edge.pipeline       # calendario completo + lesiones en vivo + predicciones -> web/predictions.js
 # abre web/index.html
 ```
 
-## Resultados reales del backtest (5 ligas, ago-2022 en adelante, ~5,000 partidos)
+**De dónde sale cada dato**
+
+| Dato | Fuente | ¿Llave? |
+|---|---|---|
+| Resultados históricos y momios pasados | football-data.co.uk | no |
+| xG por partido | Fantasy-Premier-League (GitHub) | no |
+| Calendario completo y lesiones/dudas/suspensiones en vivo | API pública de Fantasy Premier League | no |
+| Momios en vivo (h2h y más/menos 2.5) | The Odds API (`sports_edge/live.py`) | **sí**, `ODDS_API_KEY` |
+
+Si no hay llave, los momios salen de `fixtures.csv` de football-data, que solo cubre los próximos días. Si una fuente no responde, el flujo sigue con las demás. El conector de The Odds API está probado con datos simulados del formato documentado, **no con la API real**.
+
+**Bajas:** cada jugador pesa según su parte del xG+xA y de los puntos del equipo en la temporada. Si un equipo pierde ≥15% de ese peso, el partido muestra un aviso y no genera señal. Ese umbral es una regla práctica, no está probado en backtest.
+
+## Resultados reales del backtest (5 ligas, ago-2022 en adelante, ~5,000 partidos, modelo base sin xG)
 
 | | RPS 1X2 (menor = mejor) | Log loss |
 |---|---|---|
@@ -53,6 +68,17 @@ python scripts/evaluate.py           # backtest walk-forward contra el mercado
 | Mercado (cierre de Pinnacle, sin margen) | **0.1944** | **0.9664** |
 
 El mercado de cierre es muy eficiente: **el modelo base no lo supera**. Mezclar modelo y mercado mejora apenas una milésima (ruido). Esto es lo normal y define el siguiente paso: la ventaja no sale de un Poisson más, sino de información que el mercado aún no tiene o de estructuras que paga mal (por ejemplo parlays correlacionados, mercados secundarios, apostar antes de que se muevan las líneas).
+
+## xG y goles (Premier, ago-2024 en adelante, ~900 partidos, `xg_weight` = peso del xG en el objetivo)
+
+| | RPS 1X2 | Log loss más/menos 2.5 | Error de goles totales |
+|---|---|---|---|
+| Solo goles | 0.2057 | 0.6860 | 1.282 |
+| 50% xG + 50% goles (usado) | **0.2042** | **0.6808** | 1.267 |
+| Mercado (Pinnacle) | 0.1984 | – | – |
+| Siempre predecir el promedio de goles | – | – | 1.269 |
+
+El xG ayuda un poco, pero los **goles totales casi no se pueden predecir**: el error es el mismo que adivinar siempre el promedio. Probé además meter la Championship para conocer a los recién ascendidos: empeoró (RPS 0.2042 → 0.2066) y se descartó; para esos equipos solo hay un aviso.
 
 ## Modelo con incertidumbre (`sports_edge/uncertainty.py`)
 

@@ -1,21 +1,34 @@
-"""Genera predicciones para los partidos próximos y las escribe para la web (web/predictions.js)."""
+"""Premier League: genera predicciones para TODOS los partidos que faltan y las escribe en web/predictions.js.
+
+Fuentes (cada una es opcional salvo los históricos):
+  - data/E0_*.csv            resultados y momios históricos (football-data.co.uk)
+  - data/xg_epl.csv          xG por equipo y partido (repo vaastav/Fantasy-Premier-League)
+  - API de Fantasy Premier   calendario completo + lesiones/dudas/suspensiones en vivo (sin llave)
+  - The Odds API             momios en vivo (variable de entorno ODDS_API_KEY)
+  - data/fixtures.csv        momios de los próximos días si no hay Odds API
+"""
 from __future__ import annotations
 
 import glob
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from .data import load_many
+from . import live
+from .data import attach_xg, load_many
+from .names import canon
 from .odds import devig
 from .uncertainty import EnsembleModel
 
-MIN_GAMES = 60   # partidos mínimos por equipo en la ventana de entrenamiento
-MAX_GAP = 0.12   # diferencia máxima (prob.) con el mercado para confiar en una señal
-LEAGUE_NAMES = {"E0": "Premier League", "SP1": "La Liga", "D1": "Bundesliga", "I1": "Serie A", "F1": "Ligue 1"}
+MIN_GAMES = 38      # partidos mínimos por equipo (una temporada completa) en la ventana de entrenamiento
+MAX_GAP = 0.12      # diferencia máxima con el mercado para confiar en una señal
+MAX_ABSENCE = 0.15  # pérdida máxima de "peso" por bajas; marca ~15% de los equipos (heurística, no probada en backtest)
+XG_WEIGHT = 0.5     # mitad xG, mitad goles (mejor resultado en el backtest)
+WINDOW_DAYS = 1100
 
 
 def _f(x):
@@ -26,74 +39,137 @@ def _f(x):
         return None
 
 
-def build(root: Path, window_days: int = 1100, half_life_days: float = 365.0, grid: int = 6) -> dict:
-    hist = load_many(sorted(glob.glob(str(root / "data" / "*_[0-9][0-9][0-9][0-9].csv"))))
-    fx = pd.read_csv(root / "data" / "fixtures.csv", encoding="utf-8-sig")
-    fx = fx[fx["Div"].isin(LEAGUE_NAMES)].copy()
-    fx["dt"] = pd.to_datetime(fx["Date"] + " " + fx["Time"].fillna("00:00"), dayfirst=True, errors="coerce")
+def _csv_odds(root: Path) -> dict:
+    """Momios de fixtures.csv (próximos días) por (local, visita)."""
+    path = root / "data" / "fixtures.csv"
+    if not path.exists():
+        return {}
+    fx = pd.read_csv(path, encoding="utf-8-sig")
+    fx = fx[fx["Div"] == "E0"]
+    out = {}
+    for _, r in fx.iterrows():
+        out[(r["HomeTeam"], r["AwayTeam"])] = {
+            "avg": {"H": _f(r.get("AvgH") or r.get("B365H")), "D": _f(r.get("AvgD") or r.get("B365D")), "A": _f(r.get("AvgA") or r.get("B365A"))},
+            "max": {"H": _f(r.get("MaxH")), "D": _f(r.get("MaxD")), "A": _f(r.get("MaxA"))},
+            "over_avg": _f(r.get("Avg>2.5")), "under_avg": _f(r.get("Avg<2.5")), "source": "football-data.co.uk",
+            "ref": {"H": _f(r.get("B365H")), "D": _f(r.get("B365D")), "A": _f(r.get("B365A"))},
+        }
+    return out
+
+
+def build(root: Path, fpl=None, odds_events=None, grid: int = 6, k: int = 20) -> dict:
+    hist = load_many(sorted(glob.glob(str(root / "data" / "E0_[0-9][0-9][0-9][0-9].csv"))))
+    xg_path = root / "data" / "xg_epl.csv"
+    if xg_path.exists():
+        hist = attach_xg(hist, xg_path)
     last = hist["date"].max()
-    out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "data_until": str(last.date()), "matches_used": int(len(hist)), "leagues": LEAGUE_NAMES, "fixtures": []}
-    for lg, name in LEAGUE_NAMES.items():
-        g = hist[(hist.league == lg) & (hist.date >= last - pd.Timedelta(days=window_days))]
-        model = EnsembleModel(k=20).fit(g[["date", "home", "away", "hg", "ag"]])
-        known = model.teams
-        for r in fx[fx["Div"] == lg].itertuples():
-            if r.HomeTeam not in known or r.AwayTeam not in known:
-                continue
-            m = np.mean([x.score_matrix(r.HomeTeam, r.AwayTeam) for x in model.members], axis=0)
-            p = model.predict(r.HomeTeam, r.AwayTeam)
-            i, j = np.indices(m.shape)
-            top = sorted(((float(m[a, b]), int(a), int(b)) for a in range(grid) for b in range(grid)), reverse=True)[:3]
-            odds = {k: _f(getattr(r, k)) for k in ["B365H", "B365D", "B365A", "MaxH", "MaxD", "MaxA", "AvgH", "AvgD", "AvgA"]}
-            row = fx.loc[r.Index]
-            market = None
-            if all(odds[k] for k in ("AvgH", "AvgD", "AvgA")):
-                q = devig([odds["AvgH"], odds["AvgD"], odds["AvgA"]])
-                market = {"home": float(q[0]), "draw": float(q[1]), "away": float(q[2])}
-            over_odds, under_odds = _f(row.get("Avg>2.5")), _f(row.get("Avg<2.5"))
-            market_over = float(devig([over_odds, under_odds])[0]) if over_odds and under_odds else None
-            gh = int(((g.home == r.HomeTeam) | (g.away == r.HomeTeam)).sum())
-            ga = int(((g.home == r.AwayTeam) | (g.away == r.AwayTeam)).sum())
-            warnings = []
-            if min(gh, ga) < MIN_GAMES:
-                warnings.append(f"Equipo con pocos datos ({min(gh, ga)} partidos): el modelo casi no lo conoce")
-            mk_tmp = None
-            if all(odds[k] for k in ("AvgH", "AvgD", "AvgA")):
-                q0 = devig([odds["AvgH"], odds["AvgD"], odds["AvgA"]])
-                mk_tmp = {"home": q0[0], "draw": q0[1], "away": q0[2]}
-                gap = max(abs(p[k] - mk_tmp[k]) for k in mk_tmp)
-                if gap > MAX_GAP:
-                    warnings.append(f"El modelo difiere {gap*100:.0f} pts del mercado: probable error del modelo")
-            signals = []
-            for k, o in (("home", "B365H"), ("draw", "B365D"), ("away", "B365A")):
-                if odds[o]:
-                    lo = max(0.0, p[k] - p[k + "_sd"])      # probabilidad pesimista (1 desviación)
-                    if lo * odds[o] - 1 > 0.05 and not warnings:
-                        signals.append({"pick": k, "odds": odds[o], "p": round(p[k], 4), "p_low": round(lo, 4),
-                                        "ev_low": round(lo * odds[o] - 1, 4)})
-            out["fixtures"].append({
-                "league": lg, "league_name": name,
-                "date": r.dt.strftime("%Y-%m-%d %H:%M") if pd.notna(r.dt) else r.Date,
-                "home": r.HomeTeam, "away": r.AwayTeam,
-                "model": {k: round(v, 4) for k, v in p.items()},
-                "signals": signals, "warnings": warnings, "games": [gh, ga],
-                "expected_goals": [round(float((m * i).sum()), 2), round(float((m * j).sum()), 2)],
-                "top_scores": [{"score": f"{a}-{b}", "p": round(pr, 4)} for pr, a, b in top],
-                "matrix": np.round(m[:grid, :grid], 4).tolist(),
-                "market": market, "market_over": market_over,
-                "odds": {k: v for k, v in odds.items() if v},
-                "odds_over": over_odds, "odds_under": under_odds,
-            })
+    g = hist[hist["date"] >= last - pd.Timedelta(days=WINDOW_DAYS)]
+    cols = ["date", "home", "away", "hg", "ag"] + (["xg_h", "xg_a"] if "xg_h" in g.columns else [])
+    model = EnsembleModel(k=k, xg_weight=XG_WEIGHT if "xg_h" in g.columns else 0.0).fit(g[cols])
+    known = model.teams
+
+    sources = ["football-data.co.uk (históricos)"] + (["xG (Fantasy Premier League)"] if "xg_h" in g.columns else [])
+    odds_map = _csv_odds(root)
+    if odds_events:
+        live_odds = live.parse_odds(odds_events)
+        for key, v in live_odds.items():
+            v["source"] = "The Odds API (en vivo)"
+            v["ref"] = v["avg"]
+            odds_map[key] = v
+        sources.append("The Odds API (momios en vivo)")
+
+    absences, fixtures = {}, []
+    if fpl:
+        boot, fx = fpl
+        absences = live.parse_absences(boot)
+        fixtures = live.parse_fixtures(boot, fx)
+        sources.append("Fantasy Premier League (calendario y lesiones en vivo)")
+    else:
+        fx = pd.read_csv(root / "data" / "fixtures.csv", encoding="utf-8-sig")
+        fx = fx[fx["Div"] == "E0"]
+        for _, r in fx.iterrows():
+            dt = pd.to_datetime(f"{r['Date']} {r.get('Time', '00:00')}", dayfirst=True, errors="coerce")
+            fixtures.append({"date": dt.strftime("%Y-%m-%d %H:%M"), "home": r["HomeTeam"], "away": r["AwayTeam"], "round": None})
+
+    out = {"generated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "data_until": str(last.date()),
+           "matches_used": int(len(g)), "sources": sources, "fixtures": []}
+    for f in fixtures:
+        h, a = f["home"], f["away"]
+        if h not in known or a not in known:
+            continue
+        m = np.mean([x.score_matrix(h, a) for x in model.members], axis=0)
+        p = model.predict(h, a)
+        i, j = np.indices(m.shape)
+        top = sorted(((float(m[x, y]), int(x), int(y)) for x in range(grid) for y in range(grid)), reverse=True)[:3]
+        od = odds_map.get((h, a))
+        market = market_over = None
+        odds_view = {}
+        if od and all(od["avg"].get(c) for c in "HDA"):
+            q = devig([od["avg"][c] for c in "HDA"])
+            market = {"home": float(q[0]), "draw": float(q[1]), "away": float(q[2])}
+            odds_view = {"avg": od["avg"], "max": od.get("max", {}), "source": od.get("source")}
+            if od.get("over_avg") and od.get("under_avg"):
+                market_over = float(devig([od["over_avg"], od["under_avg"]])[0])
+
+        gh = int(((g.home == h) | (g.away == h)).sum())
+        ga = int(((g.home == a) | (g.away == a)).sum())
+        warnings = []
+        if min(gh, ga) < MIN_GAMES:
+            warnings.append(f"Equipo con pocos datos ({min(gh, ga)} partidos): el modelo casi no lo conoce")
+        if market:
+            gap = max(abs(p[x] - market[x]) for x in market)
+            if gap > MAX_GAP:
+                warnings.append(f"El modelo difiere {gap*100:.0f} pts del mercado: probable error del modelo")
+        abs_info = {}
+        for side, team in (("home", h), ("away", a)):
+            ab = absences.get(team)
+            if ab and ab["players"]:
+                abs_info[side] = ab
+            if ab and ab["loss"] >= MAX_ABSENCE:
+                names = ", ".join(x["name"] for x in ab["players"][:3])
+                warnings.append(f"Bajas importantes en {team} ({names}): el modelo no las conoce")
+
+        signals = []
+        ref = (od or {}).get("ref") or {}
+        for key, c in (("home", "H"), ("draw", "D"), ("away", "A")):
+            if ref.get(c) and not warnings:
+                lo = max(0.0, p[key] - p[key + "_sd"])
+                if lo * ref[c] - 1 > 0.05:
+                    signals.append({"pick": key, "odds": round(ref[c], 2), "p": round(p[key], 4), "p_low": round(lo, 4),
+                                    "ev_low": round(lo * ref[c] - 1, 4)})
+        out["fixtures"].append({
+            "date": f["date"], "round": f.get("round"), "home": h, "away": a,
+            "model": {k_: round(v, 4) for k_, v in p.items()},
+            "expected_goals": [round(p["xg_home"], 2), round(p["xg_away"], 2)],
+            "top_scores": [{"score": f"{x}-{y}", "p": round(pr, 4)} for pr, x, y in top],
+            "matrix": np.round(m[:grid, :grid], 4).tolist(),
+            "market": market, "market_over": market_over, "odds": odds_view,
+            "signals": signals, "warnings": warnings, "games": [gh, ga], "absences": abs_info,
+        })
     out["fixtures"].sort(key=lambda x: x["date"])
     return out
 
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
-    data = build(root)
+    fpl = events = None
+    try:
+        fpl = live.fetch_fpl()
+        print("Fantasy Premier League: OK (calendario y lesiones)")
+    except Exception as e:  # sin internet o sitio caído: se usa fixtures.csv
+        print("Fantasy Premier League no disponible:", e)
+    key = os.environ.get("ODDS_API_KEY")
+    if key:
+        try:
+            events, remaining = live.fetch_odds(key)
+            print(f"The Odds API: OK ({len(events)} partidos, créditos restantes: {remaining})")
+        except Exception as e:
+            print("The Odds API falló:", e)
+    else:
+        print("Sin ODDS_API_KEY: momios de football-data.co.uk (solo próximos días)")
+    data = build(root, fpl, events)
     (root / "web" / "predictions.js").write_text("window.PREDICTIONS = " + json.dumps(data, ensure_ascii=False) + ";\n", encoding="utf-8")
-    print(f"{len(data['fixtures'])} partidos -> web/predictions.js (datos hasta {data['data_until']})")
+    print(f"{len(data['fixtures'])} partidos -> web/predictions.js (históricos hasta {data['data_until']})")
 
 
 if __name__ == "__main__":

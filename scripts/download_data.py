@@ -3,7 +3,7 @@ Ejemplo de temporada: 1819 = 2018/19. Requiere acceso a football-data.co.uk."""
 import sys, urllib.request
 from pathlib import Path
 
-LEAGUES = ["E0", "SP1", "D1", "I1", "F1"]  # Premier, La Liga, Bundesliga, Serie A, Ligue 1
+LEAGUES = ["E0"]  # Premier League
 BASE = "https://www.football-data.co.uk"
 out = Path(__file__).resolve().parent.parent / "data"
 out.mkdir(exist_ok=True)

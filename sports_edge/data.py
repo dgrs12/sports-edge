@@ -35,3 +35,15 @@ def load_many(paths) -> pd.DataFrame:
             out[dst] = raw[src] if src in raw.columns else float("nan")
         frames.append(out)
     return pd.concat(frames).sort_values("date").reset_index(drop=True)
+
+
+def attach_xg(df: pd.DataFrame, xg_path) -> pd.DataFrame:
+    """Agrega xg_h / xg_a (NaN donde no hay) cruzando por equipos y fecha (±2 días)."""
+    x = pd.read_csv(xg_path, parse_dates=["date"])
+    d = df.copy()
+    d["_d0"] = d["date"].dt.normalize()
+    d["_i"] = range(len(d))
+    m = d.merge(x, on=["home", "away"], how="left", suffixes=("", "_x"))
+    m = m[m["date_x"].isna() | ((m["date_x"] - m["_d0"]).abs() <= pd.Timedelta(days=2))].drop_duplicates("_i")
+    d = d.merge(m[["_i", "xg_h", "xg_a"]], on="_i", how="left")
+    return d.drop(columns=["_d0", "_i"])

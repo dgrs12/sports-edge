@@ -10,7 +10,8 @@ from scipy.stats import poisson
 class PoissonModel:
     """Fuerza de ataque/defensa por equipo con decaimiento temporal de los partidos."""
 
-    def __init__(self, half_life_days: float = 365.0, max_goals: int = 10):
+    def __init__(self, half_life_days: float = 365.0, max_goals: int = 10, xg_weight: float = 0.0):
+        self.xg_weight = xg_weight
         self.half_life_days = half_life_days
         self.max_goals = max_goals
         self.teams: list[str] = []
@@ -32,13 +33,20 @@ class PoissonModel:
         a = df["away"].map(idx).to_numpy()
         hg = df["hg"].to_numpy(float)
         ag = df["ag"].to_numpy(float)
+        if self.xg_weight > 0 and "xg_h" in df.columns:
+            # objetivo mixto: (1-w)*goles + w*xG donde hay xG; donde no hay, solo goles
+            w_x = self.xg_weight
+            xh, xa = df["xg_h"].to_numpy(float), df["xg_a"].to_numpy(float)
+            hg = np.where(np.isnan(xh), hg, (1 - w_x) * hg + w_x * xh)
+            ag = np.where(np.isnan(xa), ag, (1 - w_x) * ag + w_x * xa)
 
         def nll(params):
             att, dfn = params[:n], params[n : 2 * n]
             mu, ha = params[2 * n], params[2 * n + 1]
             lam_h = np.exp(mu + ha + att[h] - dfn[a])
             lam_a = np.exp(mu + att[a] - dfn[h])
-            ll = w * (poisson.logpmf(hg, lam_h) + poisson.logpmf(ag, lam_a))
+            # log-verosimilitud de Poisson válida también para objetivos no enteros (sin la constante log k!)
+            ll = w * (hg * np.log(lam_h) - lam_h + ag * np.log(lam_a) - lam_a)
             # regularización suave: equipos con pocos datos tienden al promedio
             reg = 0.01 * (np.sum(att**2) + np.sum(dfn**2))
             return -ll.sum() + reg
@@ -63,6 +71,7 @@ class PoissonModel:
         m = self.score_matrix(home, away)
         i, j = np.indices(m.shape)
         return {
+            "xg_home": float((m * i).sum()), "xg_away": float((m * j).sum()),
             "home": float(m[i > j].sum()),
             "draw": float(m[i == j].sum()),
             "away": float(m[i < j].sum()),
