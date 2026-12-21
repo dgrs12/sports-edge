@@ -52,6 +52,9 @@
   button.btn{cursor:pointer;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:var(--acc);color:#fff;font-weight:600}
   button.ghost{background:transparent;color:var(--mut);border:1px solid var(--line);border-radius:8px;cursor:pointer}
   footer{color:var(--mut);font-size:12px;padding:10px 0 40px}
+  .sig{margin-top:10px;padding:8px 10px;border-radius:10px;background:#0f2a22;border:1px solid #1f6b4f;color:#9ff0cf;font-size:13px}
+  .warn{margin-top:10px;padding:8px 10px;border-radius:10px;background:#2a1d0f;border:1px solid #7a5420;color:#ffd79a;font-size:13px}
+  .pm{color:var(--mut);font-weight:400;font-size:11px}
   .hidden{display:none}
 </style>
 </head>
@@ -64,7 +67,7 @@
   <nav><button class="on" data-tab="games">Partidos</button><button data-tab="calc">Calculadoras</button></nav>
 
   <div id="games">
-    <div class="note"><b>Cómo leerlo:</b> la barra gruesa es la probabilidad del modelo; la delgada de abajo es la del mercado sin margen. En las pruebas históricas el modelo por sí solo <b>no supera</b> a la línea de cierre del mercado, así que una diferencia grande puede ser una oportunidad… o un error del modelo. Úsalo como segunda opinión, no como garantía.</div>
+    <div class="note"><b>Cómo leerlo:</b> la barra gruesa es la probabilidad del modelo; la delgada de abajo es la del mercado sin margen. En las pruebas históricas el modelo por sí solo <b>no supera</b> a la línea de cierre del mercado, así que una diferencia grande puede ser una oportunidad… o un error del modelo. El <b>±</b> es cuánto duda el modelo (desacuerdo entre 20 versiones). Las <b>señales</b> solo aparecen cuando, restando esa duda, aún hay valor; en el backtest eso redujo pérdidas pero <b>no está probado que gane dinero</b>.</div>
     <div class="chips" id="chips"></div>
     <div class="grid" id="list"></div>
   </div>
@@ -102,10 +105,12 @@ function card(f){
     <div class="meta"><span>${f.league_name}</span><span>${f.date}</span></div>
     <div class="teams"><span>${f.home}</span><span class="vs">vs</span><span>${f.away}</span></div>
     ${bar(m)}${mk?bar(mk,true):""}
-    <div class="lab"><span>Local · Empate · Visita</span><span>${mk?"arriba: modelo · abajo: mercado":"sin momios"}</span></div>
+    <div class="lab"><span>Local ${pct(m.home,0)} <i class="pm">±${(m.home_sd*100).toFixed(0)}</i> · Empate ${pct(m.draw,0)} · Visita ${pct(m.away,0)} <i class="pm">±${(m.away_sd*100).toFixed(0)}</i></span><span>${mk?"arriba: modelo · abajo: mercado":"sin momios"}</span></div>
+    ${(f.signals||[]).map(s=>`<div class="sig">✔ Señal experimental: <b>${{home:"Local",draw:"Empate",away:"Visita"}[s.pick]}</b> @${s.odds} — incluso con la probabilidad pesimista (${pct(s.p_low,0)}, vs ${pct(s.p,0)} central) hay EV ${sign(s.ev_low)}</div>`).join("")}
+    ${(f.warnings||[]).map(w=>`<div class="warn">⚠ ${w}. Sin señales de apuesta.</div>`).join("")}
     <div class="row3">
       <div class="stat"><b>${f.expected_goals[0]} – ${f.expected_goals[1]}</b><span>goles esperados</span></div>
-      <div class="stat"><b>${pct(m.over,0)}</b><span>Más de 2.5 goles${f.market_over?` (mercado ${pct(f.market_over,0)})`:""}</span></div>
+      <div class="stat"><b>${pct(m.over,0)} <span class="pm">±${(m.over_sd*100).toFixed(0)}</span></b><span>Más de 2.5 goles${f.market_over?` (mercado ${pct(f.market_over,0)})`:""}</span></div>
       <div class="stat"><b>${f.top_scores[0].score}</b><span>marcador más probable (${pct(f.top_scores[0].p)})</span></div></div>
     <div class="detail">
       <div class="mut">Marcadores más probables: ${f.top_scores.map(s=>`<b>${s.score}</b> (${pct(s.p)})`).join(" · ")} · Ambos anotan: <b>${pct(m.btts,0)}</b>${diff!==null?` · Mayor diferencia con el mercado: <b>${(diff*100).toFixed(1)} pts</b>`:""}</div>

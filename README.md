@@ -54,6 +54,19 @@ python scripts/evaluate.py           # backtest walk-forward contra el mercado
 
 El mercado de cierre es muy eficiente: **el modelo base no lo supera**. Mezclar modelo y mercado mejora apenas una milésima (ruido). Esto es lo normal y define el siguiente paso: la ventaja no sale de un Poisson más, sino de información que el mercado aún no tiene o de estructuras que paga mal (por ejemplo parlays correlacionados, mercados secundarios, apostar antes de que se muevan las líneas).
 
+## Modelo con incertidumbre (`sports_edge/uncertainty.py`)
+
+20 modelos Poisson, cada uno con una muestra bootstrap distinta de partidos y una "memoria" distinta (vida media de 180, 365 o 730 días). El promedio es la predicción; la dispersión (±) es cuánto duda el modelo. Una señal de apuesta solo sale si, **restando una desviación a la probabilidad**, todavía hay EV > 5% frente a Bet365, y además pasan dos protecciones: ambos equipos con ≥60 partidos de historia y diferencia con el mercado ≤12 puntos (si no, probablemente es error del modelo, como un recién ascendido).
+
+Backtest Premier (≈950 partidos desde ago-2023, `scripts/backtest_uncertainty.py`):
+
+| Regla (EV > 5%) | Apuestas | ROI vs Bet365 | Rango de error 90% |
+|---|---|---|---|
+| Normal (sin considerar incertidumbre) | 722 | -8.3% | -18% a +2% |
+| Solo si está "seguro" (1σ) | 192 | +7.4% | -14% a +32% |
+
+Mejora clara de la dirección (menos pérdidas), pero **el rango de error cubre el cero: no es una prueba de que gane dinero.**
+
 ## Datos
 
 - Fútbol: football-data.co.uk (resultados y momios), StatsBomb open data, FBref/Understat (xG)
